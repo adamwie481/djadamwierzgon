@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0e">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎵</text></svg>">
+<title>Statystyki strony</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{
+    --bg:#0c0c0e;
+    --card:#16161a;
+    --card-2:#1d1d22;
+    --line:rgba(255,255,255,.07);
+    --gold:#d6b36a;
+    --gold-soft:rgba(214,179,106,.14);
+    --text:#f4f4f5;
+    --muted:#8d8d96;
+    --up:#5ccf8f;
+    --down:#ef6b6b;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+html{background:var(--bg)}
+
+body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    padding:0 16px calc(32px + env(safe-area-inset-bottom));
+    padding-left:max(16px,env(safe-area-inset-left));
+    padding-right:max(16px,env(safe-area-inset-right));
+    -webkit-font-smoothing:antialiased;
+}
+
+.container{max-width:960px;margin:0 auto}
+
+/* ---------- Nagłówek ---------- */
+header{
+    padding:calc(22px + env(safe-area-inset-top)) 2px 14px;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:12px;
+}
+h1{font-size:1.35rem;font-weight:700;letter-spacing:-.01em}
+#updated{color:var(--muted);font-size:.78rem;white-space:nowrap}
+
+/* ---------- Przełącznik zakresu (przyklejony) ---------- */
+.filters{
+    position:sticky;
+    top:0;
+    z-index:10;
+    margin:0 -16px 16px;
+    padding:8px 16px;
+    background:rgba(12,12,14,.85);
+    -webkit-backdrop-filter:blur(14px);
+    backdrop-filter:blur(14px);
+}
+.segmented{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:4px;
+    gap:4px;
+}
+.segmented button{
+    appearance:none;
+    border:0;
+    background:transparent;
+    color:var(--muted);
+    font:inherit;
+    font-size:.88rem;
+    font-weight:600;
+    padding:11px 4px;
+    border-radius:10px;
+    cursor:pointer;
+    transition:background .2s,color .2s;
+}
+.segmented button.active{
+    background:var(--gold);
+    color:#16130a;
+}
+
+/* ---------- Kafelki ---------- */
+.cards{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:12px;
+    margin-bottom:16px;
+}
+.card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:16px;
+    min-width:0;
+}
+.card.hero{
+    background:linear-gradient(145deg,#211c10 0%,var(--card) 70%);
+    border-color:rgba(214,179,106,.28);
+}
+.label{
+    color:var(--muted);
+    font-size:.78rem;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    margin-bottom:8px;
+}
+.value{
+    font-size:2.1rem;
+    line-height:1.05;
+    font-weight:800;
+    color:var(--gold);
+    font-variant-numeric:tabular-nums;
+}
+.sub{
+    margin-top:8px;
+    color:var(--muted);
+    font-size:.8rem;
+    min-height:1.1em;
+}
+.sub.up{color:var(--up)}
+.sub.down{color:var(--down)}
+
+/* ---------- Sekcje ---------- */
+.panel{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:16px;
+    margin-bottom:16px;
+}
+.panel h2{
+    font-size:.95rem;
+    font-weight:700;
+    margin-bottom:12px;
+}
+.chart-wrap{
+    position:relative;
+    height:250px;
+}
+
+/* ---------- Lista dni ---------- */
+.row{
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:13px 12px;
+    border-radius:12px;
+    overflow:hidden;
+    font-variant-numeric:tabular-nums;
+}
+.row + .row{margin-top:4px}
+.row .bar{
+    position:absolute;
+    left:0;top:0;bottom:0;
+    background:var(--gold-soft);
+    border-radius:12px;
+}
+.row span{position:relative}
+.row .date{font-size:.95rem}
+.row .date small{color:var(--muted);margin-left:6px;font-size:.78rem}
+.row .num{font-weight:700;color:var(--gold);font-size:1rem}
+.row.today-row .date{font-weight:700}
+
+#moreBtn{
+    display:block;
+    width:100%;
+    margin-top:12px;
+    padding:13px;
+    border:1px solid var(--line);
+    background:var(--card-2);
+    color:var(--text);
+    font:inherit;
+    font-size:.9rem;
+    font-weight:600;
+    border-radius:12px;
+    cursor:pointer;
+}
+#moreBtn:active{background:#26262c}
+#moreBtn[hidden]{display:none}
+
+.state{
+    text-align:center;
+    color:var(--muted);
+    padding:48px 16px;
+    font-size:.95rem;
+}
+.state.error{color:var(--down)}
+.skeleton .value{color:transparent;background:var(--card-2);border-radius:8px;width:60%;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.4}}
+
+/* ---------- Większe ekrany ---------- */
+@media(min-width:760px){
+    body{padding-top:20px}
+    .cards{grid-template-columns:repeat(4,1fr)}
+    .value{font-size:2.5rem}
+    .chart-wrap{height:380px}
+    .filters{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;margin:0 0 16px;padding:0}
+    .segmented{max-width:420px;margin-left:auto}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <h1>📊 Statystyki strony</h1>
+    <span id="updated"></span>
+</header>
+
+<div class="filters">
+    <div class="segmented" id="filter" role="tablist">
+        <button data-mode="30" role="tab">30 dni</button>
+        <button data-mode="month" role="tab">Ten miesiąc</button>
+        <button data-mode="all" role="tab" class="active">Wszystko</button>
+    </div>
+</div>
+
+<div class="cards skeleton" id="cards">
+    <div class="card hero">
+        <div class="label">Dzisiaj</div>
+        <div id="today" class="value">&nbsp;</div>
+        <div id="todayDelta" class="sub"></div>
+    </div>
+    <div class="card">
+        <div class="label">Wczoraj</div>
+        <div id="yesterday" class="value">&nbsp;</div>
+        <div id="yesterdayInfo" class="sub"></div>
+    </div>
+    <div class="card">
+        <div id="rangeLabel" class="label">Łącznie</div>
+        <div id="rangeVisits" class="value">&nbsp;</div>
+        <div id="rangeInfo" class="sub"></div>
+    </div>
+    <div class="card">
+        <div class="label">Średnio / dzień</div>
+        <div id="rangeAverage" class="value">&nbsp;</div>
+        <div id="rangeAverageInfo" class="sub"></div>
+    </div>
+</div>
+
+<div class="panel">
+    <h2>Odwiedziny w czasie</h2>
+    <div class="chart-wrap"><canvas id="chart"></canvas></div>
+</div>
+
+<div class="panel">
+    <h2>Dzień po dniu</h2>
+    <div id="list"><div class="state">Ładowanie…</div></div>
+    <button id="moreBtn" hidden>Pokaż więcej</button>
+</div>
+
+</div>
+
+<script>
+const PAGE_SIZE = 14;
+const isMobile = () => window.innerWidth < 700;
+
+// "2026-11-27" -> lokalna data (bez przesunięć strefy czasowej)
+function parseDate(s){
+    const [y,m,d] = String(s).slice(0,10).split("-").map(Number);
+    return new Date(y, m-1, d);
+}
+const fmtFull  = d => d.toLocaleDateString("pl-PL");
+const fmtShort = d => d.toLocaleDateString("pl-PL",{day:"2-digit",month:"2-digit"});
+const fmtDow   = d => d.toLocaleDateString("pl-PL",{weekday:"short"});
+
+let chart, allData = [], filteredRows = [], shown = PAGE_SIZE, mode = "all";
+
+const $ = id => document.getElementById(id);
+
+fetch("https://salonsamochodowy.5v.pl/api/stats.php")
+.then(r => { if(!r.ok) throw new Error(r.status); return r.json(); })
+.then(data => {
+
+    $("cards").classList.remove("skeleton");
+
+    const today = Number(data.today) || 0;
+    const yesterday = Number(data.yesterday) || 0;
+
+    $("today").textContent = today;
+    $("yesterday").textContent = yesterday;
+
+    // porównanie dziś vs wczoraj
+    const diff = today - yesterday;
+    const delta = $("todayDelta");
+    if(diff > 0){ delta.textContent = "▲ +" + diff + " vs wczoraj"; delta.className = "sub up"; }
+    else if(diff < 0){ delta.textContent = "▼ " + diff + " vs wczoraj"; delta.className = "sub down"; }
+    else { delta.textContent = "tyle samo co wczoraj"; delta.className = "sub"; }
+
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    $("yesterdayInfo").textContent = y.toLocaleDateString("pl-PL",{weekday:"long"});
+
+    $("updated").textContent = "Aktualizacja " +
+        new Date().toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
+
+    allData = (data.chart || []).map(x => ({
+        date: parseDate(x.date),
+        visits: Number(x.visits) || 0
+    }));
+
+    initChart();
+    refreshView(mode);
+})
+.catch(() => {
+    $("cards").classList.remove("skeleton");
+    $("list").innerHTML = '<div class="state error">Nie udało się pobrać statystyk.<br>Sprawdź połączenie i odśwież stronę.</div>';
+});
+
+function initChart(){
+    chart = new Chart($("chart"),{
+        type:"line",
+        data:{
+            labels:[],
+            datasets:[{
+                label:"Odwiedziny",
+                data:[],
+                borderColor:"#d6b36a",
+                borderWidth:2.5,
+                backgroundColor:ctx=>{
+                    const {chart} = ctx;
+                    if(!chart.chartArea) return "rgba(214,179,106,.15)";
+                    const g = chart.ctx.createLinearGradient(0,chart.chartArea.top,0,chart.chartArea.bottom);
+                    g.addColorStop(0,"rgba(214,179,106,.35)");
+                    g.addColorStop(1,"rgba(214,179,106,0)");
+                    return g;
+                },
+                fill:true,
+                tension:.35,
+                pointRadius:0,
+                pointHoverRadius:6,
+                pointHitRadius:30,
+                pointBackgroundColor:"#d6b36a"
+            }]
+        },
+        options:{
+            responsive:true,
+            maintainAspectRatio:false,
+            interaction:{mode:"nearest",axis:"x",intersect:false},
+            plugins:{
+                legend:{display:false},
+                tooltip:{
+                    displayColors:false,
+                    padding:12,
+                    caretPadding:10,
+                    backgroundColor:"#26262c",
+                    titleColor:"#fff",
+                    bodyColor:"#d6b36a",
+                    callbacks:{
+                        title:c => c[0].label,
+                        label:c => "Odwiedziny: " + c.parsed.y
+                    }
+                }
+            },
+            scales:{
+                x:{
+                    ticks:{
+                        color:"#8d8d96",
+                        maxRotation:0,
+                        autoSkip:true,
+                        maxTicksLimit:isMobile() ? 5 : 10
+                    },
+                    grid:{display:false},
+                    border:{display:false}
+                },
+                y:{
+                    beginAtZero:true,
+                    ticks:{color:"#8d8d96",precision:0,maxTicksLimit:5},
+                    grid:{color:"rgba(255,255,255,.06)"},
+                    border:{display:false}
+                }
+            }
+        }
+    });
+}
+
+function filterData(m){
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    if(m === "30"){
+        const from = new Date(startToday); from.setDate(from.getDate() - 29);
+        return allData.filter(x => x.date >= from);
+    }
+    if(m === "month"){
+        return allData.filter(x =>
+            x.date.getMonth() === now.getMonth() &&
+            x.date.getFullYear() === now.getFullYear());
+    }
+    return [...allData];
+}
+
+function refreshView(m){
+    const rows = filterData(m);
+    const now = new Date();
+
+    const total = rows.reduce((s,x) => s + x.visits, 0);
+
+    let days;
+    if(m === "30") days = 30;
+    else if(m === "month") days = now.getDate();
+    else days = rows.length;
+
+    const avg = days ? total / days : 0;
+
+    $("rangeVisits").textContent = total.toLocaleString("pl-PL");
+    $("rangeAverage").textContent = avg.toFixed(1).replace(".",",");
+    $("rangeAverageInfo").textContent = "z " + days + " dni";
+
+    $("rangeLabel").textContent =
+        m === "30" ? "Ostatnie 30 dni" : m === "month" ? "Ten miesiąc" : "Łącznie";
+
+    if(m === "month"){
+        const name = now.toLocaleDateString("pl-PL",{month:"long",year:"numeric"});
+        $("rangeInfo").textContent = name.charAt(0).toUpperCase() + name.slice(1);
+    }else if(rows.length){
+        $("rangeInfo").textContent = "od " + fmtFull(rows[0].date);
+    }else{
+        $("rangeInfo").textContent = "brak danych";
+    }
+
+    // wykres
+    chart.data.labels = rows.map(x => fmtShort(x.date));
+    chart.data.datasets[0].data = rows.map(x => x.visits);
+    chart.update();
+
+    // lista (od najnowszych)
+    filteredRows = rows.slice().reverse();
+    shown = PAGE_SIZE;
+    renderList();
+}
+
+function renderList(){
+    const list = $("list");
+    const btn = $("moreBtn");
+
+    if(!filteredRows.length){
+        list.innerHTML = '<div class="state">Brak danych w tym okresie.</div>';
+        btn.hidden = true;
+        return;
+    }
+
+    const max = Math.max(...filteredRows.map(x => x.visits), 1);
+    const todayStr = fmtFull(new Date());
+
+    list.innerHTML = filteredRows.slice(0, shown).map(x => {
+        const pct = Math.round(x.visits / max * 100);
+        const isToday = fmtFull(x.date) === todayStr;
+        return `
+        <div class="row${isToday ? " today-row" : ""}">
+            <div class="bar" style="width:${pct}%"></div>
+            <span class="date">${fmtFull(x.date)}<small>${fmtDow(x.date)}</small></span>
+            <span class="num">${x.visits}</span>
+        </div>`;
+    }).join("");
+
+    const left = filteredRows.length - shown;
+    btn.hidden = left <= 0;
+    if(left > 0) btn.textContent = "Pokaż więcej (jeszcze " + left + ")";
+}
+
+$("moreBtn").addEventListener("click", () => {
+    shown += PAGE_SIZE * 2;
+    renderList();
+});
+
+$("filter").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if(!b || !allData.length) return;
+    mode = b.dataset.mode;
+    document.querySelectorAll("#filter button").forEach(x => x.classList.toggle("active", x === b));
+    refreshView(mode);
+});
+</script>
+
+</body>
+</html>
